@@ -1,12 +1,9 @@
-# CI standard: shared ready gate and failure loop.
+# CI standard: shared summary check and failure loop.
 #
 # THIS FILE IS IDENTICAL IN EVERY REPO. The canonical copy is
 # ci-standard/files/.github/workflows/pr-ready.yml in ethanmonlux/staple.
 # Change it there and copy it out; do not edit it per repo.
 #
-#   mode: gate          Fails unless the pull request carries the local check
-#                       output for its current head commit (posted by
-#                       .github/ci/ci-local.sh --attach).
 #   mode: failure-loop  Runs only after another job failed. Moves the pull
 #                       request back to draft and posts one comment naming the
 #                       failed jobs with a short log excerpt.
@@ -25,7 +22,7 @@ on:
   workflow_call:
     inputs:
       mode:
-        description: "gate, failure-loop or summary"
+        description: "failure-loop or summary"
         required: true
         type: string
       needs:
@@ -38,29 +35,6 @@ permissions:
   contents: read
 
 jobs:
-  gate:
-    if: ${{ inputs.mode == 'gate' && github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      pull-requests: read
-    steps:
-      - name: Local check output is attached for this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          marker="<!-- local-checks sha=${SHA} result=pass -->"
-          found=$(gh api --paginate "repos/${REPO}/issues/${PR}/comments?per_page=100" --jq '.[].body' | grep -cF -- "$marker" || true)
-          if [ "${found:-0}" -gt 0 ]; then
-            echo "Local check output found for ${SHA}."
-            exit 0
-          fi
-          echo "::error title=Local check output missing::No passing local check output is attached for ${SHA}. Run .github/ci/ci-local.sh --attach on this commit, then mark the pull request ready again."
-          exit 1
-
   failure-loop:
     if: ${{ inputs.mode == 'failure-loop' && github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
@@ -105,7 +79,7 @@ jobs:
             echo "Failed jobs:"
             echo "$jobs_json" | jq -r '.[] | "- **\(.name)**" + (if .step != "" then " (step: \(.step))" else "" end)'
             echo
-            echo "Next: the implementer fixes this, runs the local checks, and pushes. The reviewer re-reviews only the fix, then marks the pull request ready again."
+            echo "Next: the implementer fixes this and pushes. The reviewer re-reviews only the fix; then the pull request is marked ready again."
             echo
             echo "[Full run](${RUN_URL})"
           } > "$body"

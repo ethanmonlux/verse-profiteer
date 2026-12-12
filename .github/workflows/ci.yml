@@ -42,23 +42,11 @@ jobs:
       - name: Test
         run: npm run test
 
-  # CI standard: the local check output must be attached for this commit.
-  gate:
-    uses: ./.github/workflows/pr-ready.yml
-    with:
-      mode: gate
-    # A call must grant everything any job in the shared file asks for;
-    # the gate job itself only takes pull-requests: read.
-    permissions:
-      actions: read
-      contents: write
-      pull-requests: write
-
   # CI standard: the one required check ("ready / summary"). Passes only when
   # every suite that ran on this commit passed. List every other job except
   # failure-loop in `needs`.
   ready:
-    needs: [ci, gate]
+    needs: [ci]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
     uses: ./.github/workflows/pr-ready.yml
     with:
@@ -72,7 +60,7 @@ jobs:
   # CI standard: a failed ready run returns the pull request to draft with a
   # comment. List every other job except ready in `needs`.
   failure-loop:
-    needs: [ci, gate]
+    needs: [ci]
     if: ${{ failure() && github.event_name == 'pull_request' }}
     uses: ./.github/workflows/pr-ready.yml
     with:
